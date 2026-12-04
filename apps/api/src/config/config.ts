@@ -6,6 +6,8 @@ cargarDotenv({ path: new URL("../../../../.env", import.meta.url), quiet: true }
 const variables = {
   DATABASE_URL: z.url("debe ser una URL de Postgres, por ejemplo postgres://rag:rag@localhost:5432/rag"),
   VOYAGE_API_KEY: z.string().min(1, "está vacía; créala en https://dashboard.voyageai.com/"),
+  GEMINI_API_KEY: z.string().min(1, "está vacía; créala en https://aistudio.google.com/apikey"),
+  GEMINI_MODEL: z.string().min(1, "está vacía; por ejemplo gemini-3.8-flash"),
 };
 
 export type Config = { [K in keyof typeof variables]: z.infer<(typeof variables)[K]> };
