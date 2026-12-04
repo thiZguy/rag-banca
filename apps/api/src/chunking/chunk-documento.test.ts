@@ -159,4 +159,50 @@ describe("chunkDocumento: leyes", () => {
     ]);
     expect(chunks[2]!.texto).toBe("Artículo 5 quáter.- El emisor deberá reportar a la Comisión.");
   });
+
+  it("reconoce los encabezados con grado, con letra y con otra puntuación, sin pegarlos al artículo anterior", () => {
+    const chunks = chunkDocumento(ley, [
+      {
+        numero: 1,
+        texto: [
+          "     Artículo 2 ter.- Las normas se interpretarán en favor de los consumidores.",
+          "     Artículo 3°.- Son derechos del consumidor:",
+          "     Artículo 3° bis.- El consumidor podrá poner término al contrato.",
+          "     Artículo 17 B.- Los contratos de adhesión deberán especificar.",
+          "     Artículo 54 Ñ.- La comparecencia de los proveedores.",
+          "     Artículo 38. Organización. El SAC se organizará.",
+          "     Artículo 81- Requerimientos de información.",
+        ].join("\n"),
+      },
+    ]);
+
+    expect(chunks.map((c) => c.seccion)).toEqual(["Art. 2 ter", "Art. 3", "Art. 3 bis", "Art. 17 B", "Art. 54 Ñ", "Art. 38", "Art. 81"]);
+  });
+
+  it("distingue los artículos transitorios de los permanentes con el mismo número", () => {
+    const chunks = chunkDocumento(ley, [
+      {
+        numero: 1,
+        texto: [
+          "     Artículo 1°.- La presente ley tiene por objeto normar.",
+          "     DISPOSICIONES TRANSITORIAS",
+          "     Artículo 1º.- La presente ley entrará en vigencia noventa días después.",
+          "     DISPOSICIONES TRANSITORIAS DE LA LEY N° 21.081",
+          "     Artículo primero.- La presente ley entrará en vigencia en seis meses.",
+          "     Artículo segundo. - Los procedimientos iniciados seguirán.",
+          "     DISPOSICIÓN TRANSITORIA",
+          "     Artículo único transitorio.- El presente reglamento entrará en vigencia.",
+        ].join("\n"),
+      },
+    ]);
+
+    expect(chunks.map((c) => c.ruta)).toEqual([
+      "Ley 20.009 > Art. 1",
+      "Ley 20.009 > DISPOSICIONES TRANSITORIAS > Art. 1 transitorio",
+      "Ley 20.009 > DISPOSICIONES TRANSITORIAS DE LA LEY N° 21.081 > Art. primero transitorio",
+      "Ley 20.009 > DISPOSICIONES TRANSITORIAS DE LA LEY N° 21.081 > Art. segundo transitorio",
+      "Ley 20.009 > DISPOSICIÓN TRANSITORIA > Art. único transitorio",
+    ]);
+    expect(chunks[0]!.texto).toBe("Artículo 1°.- La presente ley tiene por objeto normar.");
+  });
 });
