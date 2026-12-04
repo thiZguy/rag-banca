@@ -24,7 +24,11 @@ export type Chunk = {
 type Linea = { texto: string; pagina: number; iniciaInciso: boolean };
 type SeccionAbierta = { seccion: string; ruta: string; paginaInicio: number; paginaFin: number; incisos: string[] };
 
-const ARTICULO = /^Artículo (\d+(?: (?:bis|ter|quáter|quinquies|sexies))?)\.-/;
+// Los PDFs escriben "3.-", "3°.-", "3° bis.-", "17 B.-", "38. " y "81- "; la Sección se guarda sin el grado.
+const ARTICULO = /^Artículo (\d+)[°º]?( (?:bis|ter|quáter|quinquies|sexies|[A-ZÑ]))?(?:\.-|\. |- )/;
+// Los transitorios repiten números del articulado permanente o usan ordinales ("primero").
+const DISPOSICIONES_TRANSITORIAS = /^DISPOSICI(?:ÓN|ONES) TRANSITORIAS?(?: DE LA LEY .+)?$/i;
+const ARTICULO_ORDINAL = /^Artículo (\p{Ll}+)(?: transitorio)?\. ?-/u;
 // La fórmula de promulgación cierra el articulado y no pertenece a ninguna Sección.
 const FIN_DEL_ARTICULADO = /^Y por cuanto he tenido a bien/;
 const TITULO = /^Título ([IVXLC]+)$/;
@@ -40,6 +44,7 @@ export function chunkDocumento(documento: DocumentoAChunkear, paginas: Pagina[])
   const chunks: Chunk[] = [];
   let actual: SeccionAbierta | undefined;
   let titulo: string | undefined;
+  let enTransitorias = false;
   // El nombre del Título viene en el renglón siguiente y puede seguir en renglones sin sangría.
   let leyendoNombreDeTitulo: "no" | "primer-renglon" | "continuacion" = "no";
 
@@ -64,16 +69,18 @@ export function chunkDocumento(documento: DocumentoAChunkear, paginas: Pagina[])
       continue;
     }
     leyendoNombreDeTitulo = "no";
-    if (esEncabezadoAgrupador(linea, lineas[i + 1])) {
+    const abreTransitorias = DISPOSICIONES_TRANSITORIAS.test(linea.texto);
+    if (abreTransitorias || esEncabezadoAgrupador(linea, lineas[i + 1])) {
       if (actual) chunks.push(cerrar(actual, chunks.length));
       actual = undefined;
       titulo = linea.texto;
+      enTransitorias ||= abreTransitorias;
       continue;
     }
-    const inicio = ARTICULO.exec(linea.texto);
-    if (inicio) {
+    const numero = numeroDeArticulo(linea.texto, enTransitorias);
+    if (numero) {
       if (actual) chunks.push(cerrar(actual, chunks.length));
-      const seccion = `Art. ${inicio[1]}`;
+      const seccion = `Art. ${numero}`;
       const ruta = [documento.titulo, titulo, seccion].filter(Boolean).join(" > ");
       actual = { seccion, ruta, paginaInicio: linea.pagina, paginaFin: linea.pagina, incisos: [linea.texto] };
       continue;
@@ -85,6 +92,12 @@ export function chunkDocumento(documento: DocumentoAChunkear, paginas: Pagina[])
   }
   if (actual) chunks.push(cerrar(actual, chunks.length));
   return chunks;
+}
+
+function numeroDeArticulo(texto: string, enTransitorias: boolean): string | undefined {
+  const inicio = ARTICULO.exec(texto);
+  const numero = inicio ? `${inicio[1]}${inicio[2] ?? ""}` : enTransitorias ? ARTICULO_ORDINAL.exec(texto)?.[1] : undefined;
+  return numero && enTransitorias ? `${numero} transitorio` : numero;
 }
 
 function esEncabezadoAgrupador(linea: Linea, siguiente: Linea | undefined): boolean {
